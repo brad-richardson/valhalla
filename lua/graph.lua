@@ -2312,7 +2312,9 @@ function nodes_proc (kv, nokeys)
   elseif kv["highway"] == "toll_gantry" then
     kv["toll_gantry"] = "true"
   elseif kv["entrance"] == "yes" and kv["indoor"] == "yes" then
-    kv["building_entrance"] = "true"
+    if not (gate or bollard or sump_buster) then
+      kv["building_entrance"] = "true"
+    end
   elseif kv["highway"] == "elevator" then
     kv["elevator"] = "true"
   end

@@ -160,6 +160,21 @@ TEST(Lua, ForwardGuidanceViews) {
   }
 }
 
+TEST(Lua, GatedEntrance) {
+  mjolnir::LuaTagTransform lua(std::string(lua_graph_lua, lua_graph_lua + lua_graph_lua_len));
+
+  TagsBuilder tags;
+  tags.insert({"entrance", "yes"});
+  tags.insert({"indoor", "yes"});
+  const auto entrance = lua.Transform(mjolnir::OSMType::kNode, 1, tags.get());
+  EXPECT_EQ(entrance.at("building_entrance"), "true");
+
+  tags.insert({"barrier", "gate"});
+  const auto gated = lua.Transform(mjolnir::OSMType::kNode, 1, tags.get());
+  EXPECT_EQ(gated.at("gate"), "true");
+  EXPECT_EQ(gated.count("building_entrance"), 0);
+}
+
 TEST(Lua, ParkingBarriers) {
   mjolnir::LuaTagTransform lua(std::string(lua_graph_lua, lua_graph_lua + lua_graph_lua_len));
 
