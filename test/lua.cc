@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 #include <osmium/builder/osm_object_builder.hpp>
 
+#include <map>
 #include <string>
 
 using namespace valhalla;
@@ -141,7 +142,25 @@ TEST(Lua, ForwardTurnLanes) {
   EXPECT_EQ(result.at("turn:lanes:backward"), "right");
 }
 
-TEST(Lua, ParkingGate) {
+TEST(Lua, ForwardGuidanceViews) {
+  mjolnir::LuaTagTransform lua(std::string(lua_graph_lua, lua_graph_lua + lua_graph_lua_len));
+
+  for (const std::string key :
+       {"guidance_view:jct:base", "guidance_view:jct:overlay", "guidance_view:signboard:base"}) {
+    SCOPED_TRACE(key);
+    TagsBuilder tags;
+    tags.insert({"highway", "motorway"});
+    tags.insert({key, "PA717;1"});
+    tags.insert({key + ":forward", "PA717;2"});
+    tags.insert({key + ":backward", "PA717;3"});
+    const auto result = lua.Transform(mjolnir::OSMType::kWay, 1, tags.get());
+    EXPECT_EQ(result.count(key), 0);
+    EXPECT_EQ(result.at(key + ":forward"), "PA717;2");
+    EXPECT_EQ(result.at(key + ":backward"), "PA717;3");
+  }
+}
+
+TEST(Lua, ParkingBarriers) {
   mjolnir::LuaTagTransform lua(std::string(lua_graph_lua, lua_graph_lua + lua_graph_lua_len));
 
   TagsBuilder tags;
@@ -149,10 +168,21 @@ TEST(Lua, ParkingGate) {
   const auto parking = lua.Transform(mjolnir::OSMType::kNode, 1, tags.get());
   EXPECT_EQ(parking.at("amenity"), "parking");
 
-  tags.insert({"barrier", "gate"});
-  const auto result = lua.Transform(mjolnir::OSMType::kNode, 1, tags.get());
-  EXPECT_EQ(result.at("gate"), "true");
-  EXPECT_EQ(result.count("amenity"), 0);
+  for (const auto& [barrier, type] :
+       std::map<std::string, std::string>{{"gate", "gate"},
+                                          {"block", "bollard"},
+                                          {"bollard", "bollard"},
+                                          {"toll_booth", "toll_booth"},
+                                          {"border_control", "border_control"},
+                                          {"sump_buster", "sump_buster"}}) {
+    SCOPED_TRACE(barrier);
+    TagsBuilder entrance;
+    entrance.insert({"amenity", "parking"});
+    entrance.insert({"barrier", barrier});
+    const auto result = lua.Transform(mjolnir::OSMType::kNode, 1, entrance.get());
+    EXPECT_EQ(result.at(type), "true");
+    EXPECT_EQ(result.count("amenity"), 0);
+  }
 }
 
 TEST(Lua, TestForwardBackward) {

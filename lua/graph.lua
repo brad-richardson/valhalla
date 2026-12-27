@@ -1938,9 +1938,18 @@ function filter_tags_generic(kv)
   kv["destination:street"] = kv["destination:street"]
   kv["destination:street:to"] = kv["destination:street:to"]
   kv["junction:ref"] = kv["junction:ref"]
-  -- Both tags set the forward lanes in the graph.
+  -- Generic and forward tags share a field on the forward edge.
   if kv["turn:lanes:forward"] then
     kv["turn:lanes"] = nil
+  end
+  if kv["guidance_view:jct:base:forward"] then
+    kv["guidance_view:jct:base"] = nil
+  end
+  if kv["guidance_view:jct:overlay:forward"] then
+    kv["guidance_view:jct:overlay"] = nil
+  end
+  if kv["guidance_view:signboard:base:forward"] then
+    kv["guidance_view:signboard:base"] = nil
   end
 
   --truck goodies
@@ -2288,11 +2297,6 @@ function nodes_proc (kv, nokeys)
     end
   end
 
-  -- A parking gate must keep its gate cost.
-  if gate and kv["amenity"] == "parking" then
-    kv["amenity"] = nil
-  end
-
   --store the gate and bollard info
   kv["gate"] = tostring(gate)
   kv["bollard"] = tostring(bollard)
@@ -2311,6 +2315,13 @@ function nodes_proc (kv, nokeys)
     kv["building_entrance"] = "true"
   elseif kv["highway"] == "elevator" then
     kv["elevator"] = "true"
+  end
+
+  -- Parking is a fallback when the node also controls passage.
+  if kv["amenity"] == "parking" and (gate or bollard or sump_buster or
+      kv["border_control"] == "true" or kv["toll_booth"] == "true" or
+      kv["toll_gantry"] == "true" or kv["building_entrance"] == "true" or kv["elevator"] == "true") then
+    kv["amenity"] = nil
   end
 
   if kv["amenity"] == "bicycle_rental" or (kv["shop"] == "bicycle" and kv["service:bicycle:rental"] == "yes") then
