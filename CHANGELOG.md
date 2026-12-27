@@ -13,6 +13,7 @@
    * FIXED: don't apply destination only penalty on always allowed edges [#6599](https://github.com/valhalla/valhalla/pull/6599)
    * FIXED: handle exact vertex distance in `HeadingAlongPolyline` and `HeadingAtEndOfPolyline` [#6638](https://github.com/valhalla/valhalla/pull/6638)
    * FIXED: preserve stop and yield signs on approaches crossing tile boundaries [#5561](https://github.com/valhalla/valhalla/issues/5561)
+   * FIXED: use incoming stops and signals for turn impact and preserve stop and yield signs during filtering [#6672](https://github.com/valhalla/valhalla/pull/6672)
 * **Enhancement**
    * ADDED: Support more `bridge` tag values [#6544](https://github.com/valhalla/valhalla/pull/6544)
    * ADDED: `turn_restrictions` layer to `/tile` [#6536](https://github.com/valhalla/valhalla/pull/6536)
