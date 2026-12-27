@@ -15,6 +15,7 @@
 
 #include <boost/property_tree/ptree.hpp>
 
+#include <algorithm>
 #include <future>
 #include <queue>
 #include <random>
@@ -272,21 +273,26 @@ ComplexRestrictionBuilder CreateComplexRestriction(const OSMRestriction& restric
   return complex_restriction;
 };
 
+struct DeferredRestriction {
+  GraphId source_tile;
+  ComplexRestrictionBuilder restriction;
+};
+
 struct Result {
   uint32_t forward_restrictions_count = 0;
   uint32_t reverse_restrictions_count = 0;
-  std::vector<ComplexRestrictionBuilder> restrictions;
+  std::vector<DeferredRestriction> restrictions;
   std::unordered_set<GraphId> part_of_restriction;
 };
 
 void HandleOnlyRestrictionProperties(const std::vector<Result>& results,
                                      const boost::property_tree::ptree& config) {
   SCOPED_TIMER();
-  std::unordered_map<GraphId, std::vector<const ComplexRestrictionBuilder*>> restrictions;
+  std::unordered_map<GraphId, std::vector<const DeferredRestriction*>> restrictions;
   std::unordered_map<GraphId, std::vector<GraphId>> part_of_restriction;
   for (const auto& res : results) {
-    for (const auto& restriction : res.restrictions) {
-      restrictions[restriction.to_graphid().tile_base()].push_back(&restriction);
+    for (const auto& deferred : res.restrictions) {
+      restrictions[deferred.restriction.to_graphid().tile_base()].push_back(&deferred);
     }
     for (const auto& edge_id : res.part_of_restriction) {
       part_of_restriction[edge_id.tile_base()].push_back(edge_id);
@@ -294,17 +300,20 @@ void HandleOnlyRestrictionProperties(const std::vector<Result>& results,
   }
 
   GraphReader reader(config);
-  for (const auto& i : restrictions) {
-    GraphId tile_id = i.first;
+  for (auto& [tile_id, pending] : restrictions) {
     auto tile = reader.GetGraphTile(tile_id);
     if (!tile)
       continue;
 
     GraphTileBuilder tile_builder(reader.tile_dir(), tile_id, true);
-    for (auto restriction : i.second) {
-      tile_builder.AddForwardComplexRestriction(*restriction);
-      DirectedEdge& edge = tile_builder.directededge_builder(restriction->to_graphid().id());
-      edge.set_end_restriction(edge.end_restriction() | restriction->modes());
+    // Each source tile is processed by one worker in edge order, but tiles are shuffled.
+    std::stable_sort(pending.begin(), pending.end(),
+                     [](const auto* a, const auto* b) { return a->source_tile < b->source_tile; });
+    for (const auto* deferred : pending) {
+      const auto& restriction = deferred->restriction;
+      tile_builder.AddForwardComplexRestriction(restriction);
+      DirectedEdge& edge = tile_builder.directededge_builder(restriction.to_graphid().id());
+      edge.set_end_restriction(edge.end_restriction() | restriction.modes());
     }
     tile_builder.StoreTileData();
   }
@@ -632,7 +641,7 @@ void build(const std::string& complex_restriction_from_file,
 
                       // happens if we got while processing only_* restriction
                       if (complex_restriction.to_graphid().tile_base() != tile_id) {
-                        stats.restrictions.push_back(std::move(complex_restriction));
+                        stats.restrictions.push_back({tile_id, std::move(complex_restriction)});
                       } else {
                         DirectedEdge& edge = tilebuilder.directededge_builder(to.id());
                         edge.set_end_restriction(edge.end_restriction() | restriction.modes());

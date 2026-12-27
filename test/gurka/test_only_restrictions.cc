@@ -8,6 +8,49 @@
 
 using namespace valhalla;
 
+TEST(OnlyRestrictions, CrossTileOrder) {
+  const std::string ascii_map = R"(
+    D       G
+    |       |
+    C       F
+      \   /
+        B---H
+      /   \
+    E       A
+  )";
+  gurka::ways ways;
+  for (const auto& way : {"AB", "BC", "CD", "EB", "BF", "FG", "BH"}) {
+    ways[way] = {{"highway", "residential"}, {"oneway", "yes"}};
+  }
+  const gurka::relations relations = {
+      {{{gurka::way_member, "AB", "from"},
+        {gurka::way_member, "BC", "via"},
+        {gurka::way_member, "CD", "to"}},
+       {{"type", "restriction"}, {"restriction", "only_straight_on"}}},
+      {{{gurka::way_member, "EB", "from"},
+        {gurka::way_member, "BF", "via"},
+        {gurka::way_member, "FG", "to"}},
+       {{"type", "restriction"}, {"restriction", "only_straight_on"}}},
+  };
+  // CD and FG are in separate tiles north of B. Both restrictions prohibit exiting via BH.
+  const auto layout = gurka::detail::map_to_coordinates(ascii_map, 30, {5.2485, 52.2507});
+  const auto map = gurka::buildtiles(layout, ways, {}, relations, "test/data/only_cross_tile",
+                                     {{"mjolnir.hierarchy", "false"}, {"mjolnir.concurrency", "2"}});
+  baldr::GraphReader reader(map.config.get_child("mjolnir"));
+  auto id = [&](const char* a, const char* b) {
+    return std::get<0>(gurka::findEdgeByNodes(reader, map.nodes, a, b));
+  };
+  const auto bh = id("B", "H");
+  EXPECT_NE(bh.tile_base(), id("C", "D").tile_base());
+  EXPECT_LT(id("C", "D").tile_base(), id("F", "G").tile_base());
+  const auto tile = reader.GetGraphTile(bh);
+  std::vector<baldr::GraphId> from;
+  for (const auto& r : tile->GetComplexRestrictions(true, bh, baldr::kAutoAccess)) {
+    from.push_back(r.from_graphid());
+  }
+  EXPECT_EQ(from, (std::vector<baldr::GraphId>{id("A", "B"), id("E", "B")}));
+}
+
 TEST(OnlyRestrictions, Straight) {
   const std::string ascii_map = R"(
    A-B-C-D-E-F
