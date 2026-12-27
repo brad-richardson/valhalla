@@ -124,6 +124,37 @@ TEST(Lua, NumberDoublePeriod) {
   ASSERT_TRUE(results.size() > 0);
 }
 
+TEST(Lua, ForwardTurnLanes) {
+  mjolnir::LuaTagTransform lua(std::string(lua_graph_lua, lua_graph_lua + lua_graph_lua_len));
+
+  TagsBuilder tags;
+  tags.insert({"highway", "primary"});
+  tags.insert({"turn:lanes", "left||"});
+  tags.insert({"turn:lanes:backward", "right"});
+  const auto fallback = lua.Transform(mjolnir::OSMType::kWay, 1, tags.get());
+  EXPECT_EQ(fallback.at("turn:lanes"), "left||");
+
+  tags.insert({"turn:lanes:forward", "left|through|through"});
+  const auto result = lua.Transform(mjolnir::OSMType::kWay, 1, tags.get());
+  EXPECT_EQ(result.count("turn:lanes"), 0);
+  EXPECT_EQ(result.at("turn:lanes:forward"), "left|through|through");
+  EXPECT_EQ(result.at("turn:lanes:backward"), "right");
+}
+
+TEST(Lua, ParkingGate) {
+  mjolnir::LuaTagTransform lua(std::string(lua_graph_lua, lua_graph_lua + lua_graph_lua_len));
+
+  TagsBuilder tags;
+  tags.insert({"amenity", "parking"});
+  const auto parking = lua.Transform(mjolnir::OSMType::kNode, 1, tags.get());
+  EXPECT_EQ(parking.at("amenity"), "parking");
+
+  tags.insert({"barrier", "gate"});
+  const auto result = lua.Transform(mjolnir::OSMType::kNode, 1, tags.get());
+  EXPECT_EQ(result.at("gate"), "true");
+  EXPECT_EQ(result.count("amenity"), 0);
+}
+
 TEST(Lua, TestForwardBackward) {
   // Way 25494427 version 14 has a "maxheight" tag value of 3..35 with the two
   // dots. This probably shouldn't be parsed?

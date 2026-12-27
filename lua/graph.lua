@@ -1938,9 +1938,10 @@ function filter_tags_generic(kv)
   kv["destination:street"] = kv["destination:street"]
   kv["destination:street:to"] = kv["destination:street:to"]
   kv["junction:ref"] = kv["junction:ref"]
-  kv["turn:lanes"] = kv["turn:lanes"]
-  kv["turn:lanes:forward"] = kv["turn:lanes:forward"]
-  kv["turn:lanes:backward"] = kv["turn:lanes:backward"]
+  -- Both tags set the forward lanes in the graph.
+  if kv["turn:lanes:forward"] then
+    kv["turn:lanes"] = nil
+  end
 
   --truck goodies
   kv["maxheight"] = normalize_measurement(kv["maxheight"]) or normalize_measurement(kv["maxheight:physical"])
@@ -2285,6 +2286,11 @@ function nodes_proc (kv, nokeys)
          emergency = emergency_tag or 16
          hov = hov_tag or 128
     end
+  end
+
+  -- A parking gate must keep its gate cost.
+  if gate and kv["amenity"] == "parking" then
+    kv["amenity"] = nil
   end
 
   --store the gate and bollard info
