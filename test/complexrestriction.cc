@@ -4,18 +4,35 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <new>
+#include <sstream>
+
 using namespace std;
 using namespace valhalla::baldr;
 using namespace valhalla::mjolnir;
 
-// Expected size is 48 bytes. Since there are still "spare" bits
-// we want to alert if somehow any change grows this structure size
+// The tile format reserves three 64-bit words before the via list.
 constexpr size_t kComplexRestrictionExpectedSize = 24;
 
 namespace {
 
 TEST(ComplexRestriction, Sizeof) {
   EXPECT_EQ(sizeof(ComplexRestriction), kComplexRestrictionExpectedSize);
+}
+
+TEST(ComplexRestriction, DeterministicSerialization) {
+  auto serialize = [](int fill) {
+    alignas(ComplexRestrictionBuilder) unsigned char storage[sizeof(ComplexRestrictionBuilder)];
+    // Keep the compiler from discarding the fill before placement new.
+    std::fill_n(static_cast<volatile unsigned char*>(storage), sizeof(storage), fill);
+    auto* restriction = new (storage) ComplexRestrictionBuilder;
+    std::ostringstream stream;
+    stream << *restriction;
+    restriction->~ComplexRestrictionBuilder();
+    return stream.str();
+  };
+  EXPECT_EQ(serialize(0), serialize(0xff));
 }
 
 TEST(ComplexRestriction, WalkViasBuilder) {
