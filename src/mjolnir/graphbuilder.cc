@@ -24,6 +24,7 @@
 #include <boost/algorithm/string/case_conv.hpp>
 #include <boost/property_tree/ptree.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <future>
 #include <memory>
@@ -977,7 +978,7 @@ void BuildTileSet(const std::string& ways_file,
                               tunnel_index, tunnel_lang_index, names.size(), tagged_values,
                               linguistics, type, diff_names);
 
-            // Append conditional limits as tagged values
+            const auto first_limit = tagged_values.size();
             const auto cond_limits_range = osmdata.conditional_speeds.equal_range(w.way_id());
             for (auto it = cond_limits_range.first; it != cond_limits_range.second; ++it) {
               std::string value;
@@ -986,6 +987,10 @@ void BuildTileSet(const std::string& ways_file,
               value.append(reinterpret_cast<const std::string::value_type*>(&it->second),
                            sizeof(ConditionalSpeedLimit));
               tagged_values.push_back(std::move(value));
+            }
+            // Reloading the unordered multimap can reorder limits for the same way.
+            if (tagged_values.size() > first_limit + 1) {
+              std::sort(tagged_values.begin() + first_limit, tagged_values.end());
             }
 
             // Append osm node ids as tagged values

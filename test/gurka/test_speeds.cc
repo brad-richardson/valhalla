@@ -183,6 +183,29 @@ std::ostream& operator<<(std::ostream& os, TimeDomain const& td) {
 } // namespace baldr
 } // namespace valhalla
 
+TEST(ConditionalSpeedLimits, ResumedBuildOrder) {
+  using mjolnir::BuildStage;
+  const auto layout = gurka::detail::map_to_coordinates("A----B", 100);
+  const gurka::ways ways = {{"AB",
+                             {{"highway", "secondary"},
+                              {"maxspeed:conditional", "30 @ (Mo-Fr 07:00-09:00; Sa 09:00-12:00)"}}}};
+  const std::string dir = "test/data/conditional_speed_order";
+  const auto build = [&](BuildStage start, BuildStage end) {
+    return gurka::buildtiles(layout, ways, {}, {}, dir, {{"mjolnir.concurrency", "1"}}, start, end);
+  };
+  const auto tags = [](const gurka::map& map) {
+    baldr::GraphReader reader(map.config.get_child("mjolnir"));
+    const auto [id, edge] = gurka::findEdgeByNodes(reader, map.nodes, "A", "B");
+    const auto info = reader.GetGraphTile(id)->edgeinfo(edge);
+    EXPECT_EQ(info.conditional_speed_limits().size(), 2);
+    return info.GetTaggedValues();
+  };
+
+  const auto full = tags(build(BuildStage::kInitialize, BuildStage::kBuild));
+  build(BuildStage::kInitialize, BuildStage::kConstructEdges);
+  EXPECT_EQ(tags(build(BuildStage::kBuild, BuildStage::kBuild)), full);
+}
+
 class ConditionalSpeedlimit : public ::testing::Test {
 protected:
   static gurka::map map;
