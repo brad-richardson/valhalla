@@ -865,8 +865,30 @@ void OSMWay::GetNames(const std::string& ref,
     }
   }
 
+  // Lua can return the same translations in different orders for each name tag.
+  auto same_names = [&](uint32_t a, uint32_t a_lang, uint32_t b, uint32_t b_lang) {
+    if (a_lang == b_lang)
+      return a == b;
+    if (a == b && name_offset_map.name(a).find(';') == std::string::npos)
+      return true;
+    if (name_offset_map.name(a).size() != name_offset_map.name(b).size())
+      return false;
+
+    auto translations = [&](uint32_t index, uint32_t lang_index) {
+      auto values = GetTagTokens(name_offset_map.name(index));
+      auto langs = GetTagTokens(name_offset_map.name(lang_index));
+      langs.resize(values.size());
+      std::multimap<std::string, std::string> result;
+      for (size_t i = 0; i < values.size(); ++i)
+        result.emplace(std::move(langs[i]), std::move(values[i]));
+      return result;
+    };
+    return translations(a, a_lang) == translations(b, b_lang);
+  };
+
   // Process alt_name
-  if (alt_name_index != 0 && alt_name_index != name_index) {
+  if (alt_name_index != 0 &&
+      !same_names(alt_name_index, alt_name_lang_index, name_index, name_lang_index)) {
 
     std::vector<std::string> tokens;
     std::vector<baldr::Language> token_langs;
@@ -932,8 +954,10 @@ void OSMWay::GetNames(const std::string& ref,
     }
   }
   // Process official_name
-  if (official_name_index != 0 && official_name_index != name_index &&
-      official_name_index != alt_name_index) {
+  if (official_name_index != 0 &&
+      !same_names(official_name_index, official_name_lang_index, name_index, name_lang_index) &&
+      !same_names(official_name_index, official_name_lang_index, alt_name_index,
+                  alt_name_lang_index)) {
 
     std::vector<std::string> tokens;
     std::vector<baldr::Language> token_langs;

@@ -44,6 +44,31 @@ const std::string linguistic_node_file = "test_linguistic_node_harrisburg.bin";
 const std::string edge_shapes_file = "test_edge_shapes_harrisburg.bin";
 const std::string edge_node_ids_file = "test_edge_node_ids_harrisburg.bin";
 
+TEST(GraphBuilder, TranslatedNames) {
+  UniqueNames strings;
+  const auto name = strings.index("Polku;Polku;Stigen");
+  const auto langs = strings.index(";fi;sv");
+  const auto reversed = strings.index(";sv;fi");
+  const std::vector<std::pair<std::string, bool>> languages = {{"", false},
+                                                               {"fi", true},
+                                                               {"sv", true}};
+  auto names = [&](uint32_t official, uint32_t alternate) {
+    std::vector<std::string> result, linguistics;
+    uint16_t types;
+    OSMWay{}.GetNames("", strings, {}, {}, languages, 0, 0, name, langs, official, reversed,
+                      alternate, reversed, types, result, linguistics);
+    return result;
+  };
+
+  const auto duplicate = strings.index("Polku;Stigen;Polku");
+  const auto distinct = strings.index("Reitti;Leden;Reitti");
+  const std::vector<std::string> expected = {"Polku", "Stigen"};
+  EXPECT_EQ(names(duplicate, 0), expected);
+  EXPECT_EQ(names(0, duplicate), expected);
+  EXPECT_EQ(names(distinct, duplicate),
+            (std::vector<std::string>{"Polku", "Stigen", "Reitti", "Leden"}));
+}
+
 // Test output from construct edges and that the expected number of tiles are produced from the
 // build tiles step that follows.
 TEST(GraphBuilder, TestConstructEdges) {
