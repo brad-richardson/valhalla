@@ -15,6 +15,14 @@ TEST(AccessRestrictions, SizeofCheck) {
   EXPECT_EQ(sizeof(AccessRestriction), kAccessRestrictionExpectedSize);
 }
 
+TEST(AccessRestrictions, DestinationExemptionOrder) {
+  const AccessRestriction limit(0, AccessType::kMaxWeight, kTruckAccess, 350, false);
+  const AccessRestriction exempt(0, AccessType::kMaxWeight, kTruckAccess, 350, true);
+
+  EXPECT_LT(limit, exempt);
+  EXPECT_FALSE(exempt < limit);
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {

@@ -105,11 +105,14 @@ void AccessRestriction::json(rapidjson::writer_wrapper_t& writer) const {
   writer.end_object();
 }
 
-// operator < - for sorting. Sort by route Id.
+// Sort by edge, then by the restriction applied to it.
 bool AccessRestriction::operator<(const AccessRestriction& other) const {
   if (edgeindex() == other.edgeindex()) {
     if (modes() == other.modes()) {
       if (type() == other.type()) {
+        if (value() == other.value()) {
+          return except_destination() < other.except_destination();
+        }
         return value() < other.value();
       }
       return type() < other.type();
